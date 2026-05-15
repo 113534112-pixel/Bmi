@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>神經元健康掃描儀 v3.0 | 雲端同步版</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Noto+Sans+TC:wght@300;500;900&display=swap');
+        
+        :root {
+            --neon-blue: #00f2ff;
+            --neon-purple: #bc13fe;
+        }
+
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background: #020617;
+            color: #e2e8f0;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow-x: hidden;
+        }
+
+        .space-bg { position: fixed; inset: 0; background: radial-gradient(circle at 50% 50%, #1e1b4b 0%, #020617 100%); z-index: -2; }
+        .star-field { position: fixed; inset: 0; background-image: radial-gradient(white 1px, transparent 1px); background-size: 50px 50px; opacity: 0.05; z-index: -1; }
+
+        .cyber-panel {
+            background: rgba(15, 23, 42, 0.85);
+            backdrop-filter: blur(25px);
+            border: 1px solid rgba(0, 242, 255, 0.2);
+            box-shadow: 0 0 50px rgba(0, 0, 0, 0.9);
+            border-radius: 40px;
+            position: relative;
+            overflow: hidden;
+            width: 100%;
+            max-width: 500px;
+        }
+
+        .title-font { font-family: 'Orbitron', sans-serif; letter-spacing: 4px; text-transform: uppercase; }
+
+        .scanner-line {
+            position: absolute; width: 100%; height: 4px;
+            background: linear-gradient(to bottom, transparent, var(--neon-blue), transparent);
+            box-shadow: 0 0 15px var(--neon-blue);
+            top: -10%; left: 0; z-index: 50; pointer-events: none; opacity: 0;
+        }
+
+        .scanning .scanner-line { animation: scan 2s linear; opacity: 1; }
+        @keyframes scan { 0% { top: -5%; } 100% { top: 105%; } }
+
+        .cyber-input {
+            background: rgba(2, 6, 23, 0.6);
+            border: 1px solid rgba(0, 242, 255, 0.1);
+            color: var(--neon-blue);
+            transition: all 0.3s;
+        }
+
+        .cyber-input:focus {
+            border-color: var(--neon-blue);
+            box-shadow: 0 0 15px rgba(0, 242, 255, 0.3);
+        }
+
+        .neon-btn {
+            background: linear-gradient(45deg, #4f46e5, #9333ea);
+            transition: all 0.3s;
+        }
+
+        .neon-btn:hover:not(:disabled) {
+            box-shadow: 0 0 25px rgba(147, 51, 234, 0.6);
+            transform: translateY(-2px);
+        }
+
+        .neon-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        .google-btn {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: all 0.3s;
+        }
+
+        .google-btn:hover { background: rgba(255, 255, 255, 0.1); }
+
+        .history-card {
+            background: rgba(255, 255, 255, 0.02);
+            border-left: 3px solid var(--neon-blue);
+            transition: all 0.3s;
+        }
+
+        .bmi-number { text-shadow: 0 0 20px rgba(0, 242, 255, 0.5); font-family: 'Orbitron', sans-serif; }
+
+        /* 自定義捲軸 */
+        .custom-scroll::-webkit-scrollbar { width: 4px; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: rgba(0, 242, 255, 0.2); border-radius: 10px; }
+    </style>
+</head>
+<body>
+
+    <div class="space-bg"></div>
+    <div class="star-field"></div>
+
+    <div id="mainPanel" class="cyber-panel p-8 m-4">
+        <div class="scanner-line"></div>
+        
+        <!-- User Status -->
+        <div class="flex justify-between items-center mb-8">
+            <div id="authStatus" class="flex items-center gap-3">
+                <div class="w-8 h-8 rounded-full bg-slate-800 border border-white/10 flex items-center justify-center overflow-hidden">
+                    <img id="userPhoto" src="" class="hidden w-full h-full object-cover">
+                    <span id="userInitial" class="text-[10px] text-slate-500 font-bold">?</span>
+                </div>
+                <div class="text-[10px] text-slate-400 font-mono">USER: <span id="userName" class="text-slate-500 italic font-light">未登入</span></div>
+            </div>
+            <button id="loginBtn" onclick="handleAuth()" class="google-btn px-4 py-1.5 rounded-full text-[10px] title-font text-white flex items-center gap-2">
+                GOOGLE LOGIN
+            </button>
+        </div>
+
+        <!-- Header -->
+        <div class="text-center mb-10">
+            <h1 class="text-4xl font-black title-font italic tracking-tighter">
+                <span class="text-white">BIO</span><span class="text-cyan-400">SCANNER</span>
+            </h1>
+            <p class="text-slate-500 text-[10px] mt-2 tracking-[0.3em] font-light uppercase">Cloud Synced Health Matrix</p>
+        </div>
+
+        <!-- Input Area -->
+        <div id="scannerUI" class="space-y-6 opacity-50 pointer-events-none transition-opacity duration-500">
+            <div class="grid grid-cols-2 gap-4">
+                <div class="relative">
+                    <label class="text-[9px] uppercase tracking-widest text-slate-500 font-bold mb-2 block ml-2">身長 (cm)</label>
+                    <input type="number" id="height" placeholder="0" class="cyber-input w-full px-5 py-4 rounded-2xl outline-none text-xl font-bold text-center">
+                </div>
+                <div class="relative">
+                    <label class="text-[9px] uppercase tracking-widest text-slate-500 font-bold mb-2 block ml-2">體重 (kg)</label>
+                    <input type="number" id="weight" placeholder="0" class="cyber-input w-full px-5 py-4 rounded-2xl outline-none text-xl font-bold text-center">
+                </div>
+            </div>
+
+            <button id="scanTrigger" onclick="startScan()" 
+                class="neon-btn w-full text-white font-black py-4 rounded-2xl shadow-2xl flex items-center justify-center gap-3 group tracking-[0.2em] text-xs">
+                <span>啟動同步辨識</span>
+            </button>
+        </div>
+
+        <!-- Result Area (Hidden initially) -->
+        <div id="resultArea" class="hidden mt-10 p-6 rounded-[2rem] bg-slate-900/60 border border-cyan-500/10 relative">
+            <div class="flex flex-col items-center">
+                <div id="bmiValue" class="bmi-number text-6xl font-black text-white italic mb-1">0.0</div>
+                <div id="bmiStatus" class="px-4 py-1 rounded-full text-[8px] font-black uppercase tracking-widest mb-6 border border-white/10">Scanning...</div>
+                
+                <div class="grid grid-cols-2 gap-3 w-full mb-4">
+                    <div class="p-3 rounded-xl bg-black/20 text-center">
+                        <div class="text-[8px] text-slate-500 mb-1">理想體重</div>
+                        <div id="idealRange" class="text-xs font-bold text-cyan-400">--</div>
+                    </div>
+                    <div class="p-3 rounded-xl bg-black/20 text-center">
+                        <div class="text-[8px] text-slate-500 mb-1">調節目標</div>
+                        <div id="diffValue" class="text-xs font-bold text-slate-300">--</div>
+                    </div>
+                </div>
+                <p id="healthAdvice" class="text-[10px] text-slate-400 text-center italic"></p>
+            </div>
+        </div>
+
+        <!-- History -->
+        <div class="mt-10">
+            <h2 class="title-font text-[10px] text-slate-500 font-bold mb-4 tracking-widest">雲端歷史檔案 Cloud Logs</h2>
+            <div id="historyList" class="space-y-3 max-h-48 overflow-y-auto pr-2 custom-scroll">
+                <!-- Records -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase SDKs -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, query, onSnapshot, doc, deleteDoc, orderBy, limit } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyC8p3AcHpCxaRSb9K0QnOQDNk-U8_9dlUg",
+            authDomain: "bmi1-3d33c.firebaseapp.com",
+            projectId: "bmi1-3d33c",
+            storageBucket: "bmi1-3d33c.firebasestorage.app",
+            messagingSenderId: "26575105551",
+            appId: "1:26575105551:web:f475da9008749f6ed13d7a"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const provider = new GoogleAuthProvider();
+        const appId = "bmi-bio-scanner"; // 定義 appId 用於路徑
+
+        let currentUser = null;
+        let unsubscribeLogs = null;
+
+        // 全域函數綁定
+        window.handleAuth = async () => {
+            if (currentUser) {
+                if(confirm("確定要登出系統嗎？")) await signOut(auth);
+            } else {
+                try {
+                    await signInWithPopup(auth, provider);
+                } catch (error) {
+                    console.error("Auth Error:", error);
+                    alert("登入失敗，請檢查網路連線或授權設定。");
+                }
+            }
+        };
+
+        window.startScan = () => {
+            const h = document.getElementById('height').value;
+            const w = document.getElementById('weight').value;
+            if (!h || !w || h <= 0 || w <= 0) return alert("請輸入有效的數值");
+            
+            const panel = document.getElementById('mainPanel');
+            panel.classList.add('scanning');
+            
+            setTimeout(() => {
+                panel.classList.remove('scanning');
+                processBMI(parseFloat(h), parseFloat(w));
+            }, 2000);
+        };
+
+        // 核心邏輯
+        onAuthStateChanged(auth, (user) => {
+            currentUser = user;
+            const scannerUI = document.getElementById('scannerUI');
+            const loginBtn = document.getElementById('loginBtn');
+            
+            if (user) {
+                // UI 登入狀態
+                scannerUI.classList.remove('opacity-50', 'pointer-events-none');
+                loginBtn.innerText = "LOGOUT";
+                document.getElementById('userName').innerText = user.displayName;
+                document.getElementById('userPhoto').src = user.photoURL;
+                document.getElementById('userPhoto').classList.remove('hidden');
+                document.getElementById('userInitial').classList.add('hidden');
+                
+                // 訂閱資料 (Rule 1: /artifacts/{appId}/users/{userId}/{collectionName})
+                const logsRef = collection(db, 'artifacts', appId, 'users', user.uid, 'logs');
+                
+                if (unsubscribeLogs) unsubscribeLogs();
+                unsubscribeLogs = onSnapshot(logsRef, (snapshot) => {
+                    renderHistory(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
+                }, (err) => console.error("Firestore Listen Error:", err));
+
+            } else {
+                // UI 未登入狀態
+                scannerUI.classList.add('opacity-50', 'pointer-events-none');
+                loginBtn.innerText = "GOOGLE LOGIN";
+                document.getElementById('userName').innerText = "未登入";
+                document.getElementById('userPhoto').classList.add('hidden');
+                document.getElementById('userInitial').classList.remove('hidden');
+                document.getElementById('historyList').innerHTML = '<div class="text-slate-700 text-center py-6 text-[10px]">請先登入以同步雲端日誌</div>';
+                if (unsubscribeLogs) unsubscribeLogs();
+            }
+        });
+
+        async function processBMI(hCm, wKg) {
+            const hM = hCm / 100;
+            const bmi = (wKg / (hM * hM)).toFixed(1);
+            const idealMin = (18.5 * (hM * hM)).toFixed(1);
+            const idealMax = (24.0 * (hM * hM)).toFixed(1);
+            
+            let status = "正常", color = "text-emerald-400 border-emerald-500/50", advice = "完美比例！請維持現有生物節律。";
+            if (bmi < 18.5) { status = "過輕"; color = "text-blue-400 border-blue-500/50"; advice = "建議增加優質蛋白質攝取。"; }
+            else if (bmi >= 24 && bmi < 27) { status = "過重"; color = "text-orange-400 border-orange-500/50"; advice = "建議調整飲食比例。"; }
+            else if (bmi >= 27) { status = "肥胖"; color = "text-rose-400 border-rose-500/50"; advice = "核心警報：請諮詢醫師或教練。"; }
+
+            // 顯示結果
+            document.getElementById('resultArea').classList.remove('hidden');
+            document.getElementById('bmiValue').innerText = bmi;
+            document.getElementById('bmiStatus').innerText = status;
+            document.getElementById('bmiStatus').className = `px-4 py-1 rounded-full text-[8px] font-black uppercase tracking-widest mb-6 border ${color}`;
+            document.getElementById('idealRange').innerText = `${idealMin}-${idealMax}kg`;
+            document.getElementById('diffValue').innerText = (wKg > idealMax ? `減 ${(wKg-idealMax).toFixed(1)}` : (wKg < idealMin ? `增 ${(idealMin-wKg).toFixed(1)}` : "平衡")) + " kg";
+            document.getElementById('healthAdvice').innerText = advice;
+
+            // 儲存至 Firestore (Rule 1)
+            if (currentUser) {
+                await addDoc(collection(db, 'artifacts', appId, 'users', currentUser.uid, 'logs'), {
+                    bmi, h: hCm, w: wKg, status, color, timestamp: Date.now()
+                });
+            }
+        }
+
+        function renderHistory(logs) {
+            const list = document.getElementById('historyList');
+            // 在內存中排序 (Rule 2: No orderBy in complex queries)
+            const sortedLogs = logs.sort((a, b) => b.timestamp - a.timestamp).slice(0, 5);
+            
+            if (sortedLogs.length === 0) {
+                list.innerHTML = '<div class="text-slate-800 text-center py-6 text-[8px]">無偵測紀錄</div>';
+                return;
+            }
+
+            list.innerHTML = sortedLogs.map(item => `
+                <div class="history-card flex justify-between items-center p-3 rounded-xl">
+                    <div class="flex items-center gap-3">
+                        <div class="text-lg font-black text-white italic">${item.bmi}</div>
+                        <div>
+                            <div class="text-[7px] font-bold uppercase tracking-widest ${item.color.split(' ')[0]}">${item.status}</div>
+                            <div class="text-[7px] text-slate-600">${new Date(item.timestamp).toLocaleDateString()}</div>
+                        </div>
+                    </div>
+                    <div class="text-[8px] text-slate-500 font-mono">H:${item.h} W:${item.w}</div>
+                </div>
+            `).join('');
+        }
+    </script>
+</body>
+</html>
